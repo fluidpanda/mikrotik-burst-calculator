@@ -1,0 +1,299 @@
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>MikroTik Burst Calculator</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --line: light-dark(#d5d9df, #41474f);
+            --muted: light-dark(#606873, #adb5c0);
+            --panel: light-dark(#f5f7f9, #24282e);
+            --accent: light-dark(#146caa, #83bff2);
+            --error: light-dark(#a22626, #ffaeae);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 1rem;
+            font: 1rem/1.5 system-ui, sans-serif;
+            font-feature-settings: "ss02", "cpsp";
+            color: CanvasText;
+            background: Canvas;
+        }
+
+        main {
+            max-width: 40rem;
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin: 0 0 1rem;
+            font-size: 1.5rem;
+            font-weight: 650;
+        }
+
+        h2 {
+            margin: 0 0 0.8rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .inputs {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.5rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 550;
+        }
+
+        input {
+            font: inherit;
+            color: inherit;
+            width: 100%;
+            min-width: 0;
+            border: 1px solid var(--line);
+            border-radius: 1rem;
+            padding: 0.5rem 0.8rem;
+            background: Canvas;
+        }
+
+        .inputs input {
+            margin-top: 0.5rem;
+        }
+
+        input:focus-visible, summary:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        input[aria-invalid="true"] {
+            border-color: var(--error);
+        }
+
+        .hint, .footnote {
+            color: var(--muted);
+            font-size: 0.82rem;
+            margin: 0.4rem 0 0;
+        }
+
+        #error {
+            color: var(--error);
+            font-size: 0.82rem;
+            margin: 0.4rem 0 0;
+        }
+
+        #error:empty {
+            display: none;
+        }
+
+        .results {
+            margin-top: 1.5rem;
+            border-top: 1px solid var(--line);
+            padding-top: 1.1rem;
+        }
+
+        .rows {
+            display: grid;
+            gap: 0.5rem;
+        }
+
+        .result {
+            display: grid;
+            grid-template-columns: 1fr minmax(5rem, 10rem);
+            gap: 0.5rem;
+            align-items: center;
+            padding: 0.3rem 0;
+        }
+
+        .result input {
+            font-family: ui-monospace, monospace;
+            background: var(--panel);
+            font-weight: 550;
+            cursor: text;
+        }
+
+        .estimate {
+            margin: 0.8rem 0 0;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        .estimate strong {
+            color: CanvasText;
+        }
+
+        details {
+            margin-top: 1.5rem;
+            border-top: 1px solid var(--line);
+            padding-top: 1.1rem;
+        }
+
+        summary {
+            cursor: pointer;
+            font-size: 1.2rem;
+            font-weight: 550;
+        }
+
+        details .rows {
+            margin-top: 0.8rem;
+        }
+
+        .sources {
+            margin: 0.9rem 0 0;
+            font-size: 0.82rem;
+        }
+
+        a {
+            color: var(--accent);
+        }
+
+        @media (max-width: 40rem) {
+            .inputs {
+                grid-template-columns: 1fr;
+                gap: 0.4rem;
+            }
+
+            body {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>MikroTik Burst Calculator</h1>
+    <div class="inputs">
+        <label for="max">Max Limit
+            <input id="max" type="text" value="100M" autocomplete="off" spellcheck="false" aria-describedby="rate-hint"
+                   aria-invalid="false">
+        </label>
+        <label for="burst">Burst Limit
+            <input id="burst" type="text" value="200M" autocomplete="off" spellcheck="false"
+                   aria-describedby="rate-hint" aria-invalid="false">
+        </label>
+        <label for="duration">Burst Duration (s)
+            <input id="duration" type="text" inputmode="decimal" value="6" autocomplete="off" spellcheck="false"
+                   aria-invalid="false">
+        </label>
+    </div>
+    <p class="hint" id="rate-hint">Rate: K, M or G. Defaults to Mbps when no suffix is specified.</p>
+    <p id="error" role="status" aria-live="polite"></p>
+
+    <section class="results" aria-labelledby="result-heading">
+        <h2 id="result-heading">Simple Queue · General</h2>
+        <div class="rows">
+            <label class="result" for="out-max">Max Limit <input id="out-max" readonly=""></label>
+            <label class="result" for="out-burst">Burst Limit <input id="out-burst" readonly=""></label>
+            <label class="result" for="out-threshold">Burst Threshold <input id="out-threshold" readonly=""></label>
+            <label class="result" for="out-time">Burst Time <input id="out-time" readonly=""></label>
+        </div>
+        <p class="estimate" aria-live="polite">Estimated maximum burst duration: <strong id="estimate">10 s</strong></p>
+        <p class="footnote">Assumes an idle queue and full burst rate. Burst Time is the averaging window, not the burst
+            duration.</p>
+        <details open="">
+            <summary>Advanced (optional)</summary>
+            <div class="rows">
+                <label class="result" for="out-limit-at">Limit At <input id="out-limit-at" readonly=""></label>
+                <label class="result" for="out-priority">Priority <input id="out-priority" readonly=""></label>
+            </div>
+            <p class="footnote">Limit At sets the guaranteed rate and is not required for Burst.</p>
+        </details>
+        <p class="sources"><a href="https://help.mikrotik.com/docs/spaces/ROS/pages/137986091/Queue+Burst">Queue
+            Burst</a></p>
+    </section>
+</main>
+<script>
+    'use strict';
+
+    function parseRate(value) {
+        const match = value.trim().match(/^(\d+(?:[.,]\d+)?|[.,]\d+)\s*([KMG])?$/i);
+        if (!match) return NaN;
+        const factor = {K: 1e3, M: 1e6, G: 1e9}[(match[2] || 'M').toUpperCase()];
+        const rate = Math.round(Number(match[1].replace(',', '.')) * factor);
+        return Number.isSafeInteger(rate) && rate > 0 ? rate : NaN;
+    }
+
+    function parseDuration(value) {
+        const normalized = value.trim().replace(',', '.');
+        if (!/^(\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return NaN;
+        const duration = Number(normalized);
+        return Number.isFinite(duration) && duration > 0 ? duration : NaN;
+    }
+
+    function formatRate(rate) {
+        for (const [factor, suffix] of [[1e9, 'G'], [1e6, 'M'], [1e3, 'K']]) {
+            if (rate % factor === 0) return `${rate / factor}${suffix}`;
+        }
+        return String(rate);
+    }
+
+    function calculate(max, burst, duration) {
+        const threshold = Math.ceil(max * 3 / 4000) * 1000;
+        const limitAt = Math.ceil(max / 8000) * 1000;
+        const time = Math.ceil(duration * burst / threshold);
+        if (threshold >= max || !Number.isSafeInteger(time) || time < 1) return null;
+        return {threshold, limitAt, time, estimate: threshold * time / burst};
+    }
+
+    const $ = id => document.getElementById(id);
+    const inputs = ['max', 'burst', 'duration'];
+    const outputs = ['max', 'burst', 'threshold', 'time', 'limit-at', 'priority'];
+    const estimateFormat = new Intl.NumberFormat('en-US', {maximumFractionDigits: 3});
+
+    function update() {
+        const max = parseRate($('max').value);
+        const burst = parseRate($('burst').value);
+        const duration = parseDuration($('duration').value);
+        const invalid = [];
+        let error = '';
+        if (!Number.isFinite(max)) invalid.push('max');
+        if (!Number.isFinite(burst)) invalid.push('burst');
+        if (!Number.isFinite(duration)) invalid.push('duration');
+        if (invalid.length) {
+            error = 'Enter positive rate and duration values.';
+        } else if (burst <= max) {
+            invalid.push('burst');
+            error = 'Burst Limit must exceed Max Limit.';
+        }
+        const result = error ? null : calculate(max, burst, duration);
+        if (!error && !result) {
+            error = 'Unable to calculate the settings. Check the input range.';
+        }
+        for (const id of inputs) $(id).setAttribute('aria-invalid', String(invalid.includes(id)));
+        $('error').textContent = error;
+        if (!result) {
+            for (const id of outputs) $('out-' + id).value = '';
+            $('estimate').textContent = '—';
+            return;
+        }
+        $('out-max').value = formatRate(max);
+        $('out-burst').value = formatRate(burst);
+        $('out-threshold').value = formatRate(result.threshold);
+        $('out-time').value = `${result.time}s`;
+        $('out-limit-at').value = formatRate(result.limitAt);
+        $('out-priority').value = '8';
+        $('estimate').textContent = `${estimateFormat.format(result.estimate)} s`;
+    }
+
+    for (const id of inputs) $(id).addEventListener('input', update);
+    for (const id of outputs) {
+        const field = $('out-' + id);
+        field.addEventListener('focus', () => field.select());
+        field.addEventListener('click', () => field.select());
+    }
+    update();
+</script>
+
+
+</body>
+</html>
